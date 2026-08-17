@@ -1,0 +1,78 @@
+name: traded_reachable_witness_v2_2_lstart
+description: >-
+  Binary-menu, fixed-population, log-utility witness used only for the
+  fixed-strike European option table. The table is evaluated at the center
+  points of two positive-probability public-history cylinders.
+
+physical:
+  disaster_intensity: 0.030
+  disaster_size:
+    family: truncated_pareto_z
+    z_min: 1.1111111111111112   # 1/0.9; at least a 10 percent consumption drop
+    z_max: 2980.9579870417283  # exp(8)
+    gamma: 7.2
+  log_consumption_drift: 0.025
+  diffusion_volatility: 0.020
+
+economy:
+  utility: log
+  risk_aversion: 1.0
+  subjective_discount_rate: 0.030
+  population: fixed
+  traded_asset: unlevered_consumption_tree
+  menu_intensities: [0.010, 0.060]
+  menu_order: [low, high]
+
+testing:
+  criterion: exact_two_sided_poisson_deviance_pvalue
+  rejection_boundary: weak
+  tolerance_grid:
+    start: 0.083
+    stop: 0.091
+    number_of_types: 8
+  type_masses: equal
+  comparison_consumption_shares: equal
+
+histories:
+  A:
+    center_disaster_times: [0.10, 0.50]
+    cylinder_half_width: 0.01
+    rejection_pattern: [reject_and_readopt_high, reject_and_readopt_high]
+    last_adoption_time_at_center: 0.50
+  B:
+    center_disaster_times: [2.00, 5.50]
+    cylinder_half_width: 0.01
+    rejection_pattern: [reject_and_readopt_high, pass_hold_one_count_record]
+    last_adoption_time_at_center: 2.00
+  require_exactly_two_disasters_before_comparison: true
+
+comparison:
+  early_deadline_distance_years: 4.0
+  late_deadline_distance_years: 35.2
+  public_disaster_count: 2
+  current_held_model: high
+  current_consumption_shares: equal_across_tolerance_types
+  current_type_masses: equal_across_tolerance_types
+  public_posterior_mode_at_comparison: high
+  public_posterior_mode_through_year: 3.0
+  calm_surrender_destination_at_early_deadline: low
+  calm_surrender_destination_at_late_deadline: low
+
+options:
+  spot_moneyness: [0.90, 0.80]
+  european_maturities_years: [1.0, 3.0, 5.0]
+  forward_start_contracts:
+    - reset_year: 3.0
+      maturity_year: 5.0
+      moneyness_at_reset: 0.90
+    - reset_year: 3.0
+      maturity_year: 12.0
+      moneyness_at_reset: 0.90
+
+simulation:
+  production_paths: 10000
+  quick_paths: 2000
+  base_seed: 20260806
+  path_seed_stride: 1000003
+  common_random_numbers: true
+  global_rate_thinning: true

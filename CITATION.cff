@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying paper and this replication package."
+title: "Replication package for Belief Records and the Price of Disaster Fear"
+type: software
+authors:
+  - family-names: Teguia
+    given-names: Alberto
+version: 2.2.0
+date-released: 2026-08-06
+license: MIT

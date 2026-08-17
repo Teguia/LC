@@ -1,0 +1,323 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor,hyperref,longtable}
+\usepackage{microtype}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\Pp}{\mathbb P}
+\newcommand{\R}{\mathcal R}
+\title{Belief Records and the Price of Disaster Fear\\Quantitative Design, Implementation, and Results}
+\author{Replication package technical report}
+\date{August 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report documents the rebuilt quantitative exercise for \emph{Belief Records and the Price of Disaster Fear}. The design replaces the coarse binary-menu calibration as the main magnitude assessment with a literature-anchored, truth-containing five-model menu, equal initial tree wealth, exact two-sided testing, typical generated states, predeclared menu and allocation robustness, selected-state risk-neutral validation, and a separate reachable log-utility traded-option witness. The report defines every estimand, records the implementation and numerical checks, reports all active results, and states what the package does and does not establish.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Purpose and redesign}
+
+The earlier quantitative section made one selected binary-menu, twelve-year construction carry three different burdens: proving the state-separation mechanism, assessing its typical economic magnitude, and connecting it to traded options. The rebuilt design separates those questions.
+
+\begin{enumerate}
+\item A \textbf{theorem/stress witness} asks whether survival records can generate large continuation-price differences at a fixed current belief state.
+\item A \textbf{literature-anchored baseline} asks how large record effects are in naturally generated states when the physical intensity is available in a richer menu.
+\item A \textbf{traded benchmark} asks whether a record coordinate invisible in all short-dated European options can enter a later fixed-strike option payoff.
+\end{enumerate}
+
+The active package uses one testing rule, one frozen menu/prior construction algorithm, configuration files for every experiment, common random numbers for state-pair comparisons, fatal tests, machine-readable result files, and a hash registry for paper outputs.
+
+\section{Baseline economy}
+
+\subsection{Menu and prior}
+
+The physical disaster intensity is
+\[
+\lambda^\star=0.03.
+\]
+The baseline finite menu is
+\[
+\Lambda_5=\{0.005,0.017,0.030,0.050,0.080\}.
+\]
+The menu is literature anchored rather than estimated. It spans a very optimistic model, a low historical-frequency model, the physical benchmark, an elevated-risk model, and a crisis/high-fear model.
+
+A continuous Gamma prior with shape four and mean $0.03$ is assigned to the nearest nodes and tilted by the minimum-KL exponential adjustment that preserves the mean:
+\[
+\pi_j(\eta)=
+\frac{\widetilde\pi_j e^{\eta\lambda_j}}
+{\sum_k\widetilde\pi_k e^{\eta\lambda_k}},
+\qquad
+\sum_j\pi_j(\eta)\lambda_j=0.03.
+\]
+The resulting finite prior is
+\[
+\pi^0=(0.05855881,0.31300061,0.39626920,0.20251970,0.02965169).
+\]
+Every type initially holds the $3\%$ posterior mode. Heterogeneity is only in the surprise tolerance.
+
+\subsection{Exact testing and event timing}
+
+For a since-adoption count $n$, held intensity $\lambda$, and age $a$, write $m=\lambda a$ and
+\[
+D(n;m)=
+\begin{cases}
+m,&n=0,\\
+n\log(n/m)-n+m,&n>0.
+\end{cases}
+\]
+The operative p-value is
+\[
+p(n;m)=\Pp_{K\sim\mathrm{Pois}(m)}\{D(K;m)\ge D(n;m)\}.
+\]
+The incumbent is rejected when $p(n;m)\le\varepsilon$; equality counts as rejection. Scheduled deadlines are first strictly future crossing ages. Disaster triggers are evaluated from the same exact two-sided p-value rather than from separate one-sided approximations.
+
+The state engine advances to the next public disaster, scheduled deadline, or requested observation date. A disaster is never shifted to a calendar grid. At an event, pre-event held models price the event, current consumption shares reweight, the public posterior updates, the exact tests are evaluated, and rejectors select the post-event mode.
+
+\subsection{Consumption-share dynamics}
+
+For current consumption-share mass $w_i$ and held intensity $\lambda_i$, exact calm selection over $\Delta$ is
+\[
+w_i(t+\Delta)
+=
+\frac{w_i(t)e^{-\lambda_i\Delta/\alpha}}
+{\sum_jw_j(t)e^{-\lambda_j\Delta/\alpha}}.
+\]
+At a disaster, before triggered relocation,
+\[
+w_i(t)
+=
+\frac{w_i(t-)(\lambda_i(t-)/\lambda^\star)^{1/\alpha}}
+{\sum_jw_j(t-)(\lambda_j(t-)/\lambda^\star)^{1/\alpha}}.
+\]
+The package consistently treats these as current-consumption-share weights, not as financial-wealth shares.
+
+\section{Equal initial tree wealth}
+
+Equal Pareto weights generally do not produce equal date-zero financial wealth under heterogeneous beliefs. The baseline therefore solves for tolerance-specific multipliers that equalize the date-zero cost of each type's consumption allocation when all types begin with the same per-capita ownership of the aggregate tree.
+
+Let
+\[
+a_{i,t}=\zeta_i^{-1/\alpha}M_{i,t}^{1/\alpha},
+\qquad
+\Xi_t=\sum_i\pi_i a_{i,t}.
+\]
+The date-zero budget cost is
+\[
+B_i(\zeta)
+=
+\E\int_0^\infty
+ e^{-\delta t}C_t^{1-\alpha}
+ \Xi_t^{\alpha-1}a_{i,t}\,dt.
+\]
+Because the menu disputes disaster timing only, common Brownian consumption risk and common disaster sizes are integrated analytically conditional on the public event history:
+\[
+\E[C_t^{1-\alpha}\mid N_t]
+=
+\exp\{c_0t\}\E[Z^{\alpha-1}]^{N_t},
+\qquad
+c_0=(1-\alpha)\mu_0-\tfrac12\alpha(1-\alpha)\sigma^2.
+\]
+The solver works with $\eta_i=\log\zeta_i$ and normalization $\sum_i\pi_i\eta_i=0$. It uses 480 training histories, 240 independent validation histories, a 120-year integration horizon, and quarterly quadrature.
+
+\begin{table}[h]
+\centering
+\caption{Equal-initial-tree-wealth diagnostics}
+\begin{tabular}{lr}
+\toprule
+Diagnostic & Value\\
+\midrule
+Maximum training budget gap & $1.739\times10^{-8}$\\
+Maximum validation budget gap & $0.004186$\\
+Maximum validation discrepancy & $2.999$ standard errors\\
+Last-ten-year budget share & $0.001126$\\
+Minimum initial type mass & $0.020783$\\
+Maximum initial type mass & $0.021112$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Equal wealth and equal Pareto weights are consequently close in this calibration, but the equal-wealth allocation is retained as the economically natural baseline.
+
+\section{Typical generated-state estimand}
+
+The baseline simulates 160 independent physical histories and samples states at years 30, 45, and 60, producing 480 observations. No invariant-distribution interpretation is attached to these states.
+
+For a complete generated state $X$, define $\R X$ by holding fixed current held models, current consumption-share masses, tolerance types, and the public posterior while replacing every since-adoption record and age by $(\varnothing,0)$. This is an off-support intervention.
+
+Let $\kappa_h^0(X)$ be the primitive belief multiplier along the no-disaster continuation. The main effect is
+\[
+\Delta_h^0(X)=100\log\frac{\kappa_h^0(X)}{\kappa_h^0(\R X)}.
+\]
+A state is active at $h$ when $|\Delta_h^0|>10^{-8}$.
+
+\begin{table}[h]
+\centering
+\caption{Typical-state record effects}
+\begin{tabular}{rrrrr}
+\toprule
+Horizon & Active share & Mean $|\Delta_h^0|$ & Active median & 90th $|\Delta_h^0|$\\
+\midrule
+1 year & 2.9\% & 0.079\% & $-1.013\%$ & 0.000\%\\
+3 years & 25.0\% & 0.529\% & $-1.144\%$ & 1.911\%\\
+5 years & 42.7\% & 1.609\% & $-2.289\%$ & 8.302\%\\
+12 years & 47.7\% & 3.499\% & $-8.065\%$ & 9.308\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.86\textwidth]{../paper/figures/baseline_record_effects.pdf}
+\caption{Distribution of actual-minus-reset calm-conditional record effects. Boxes show active-state interquartile ranges; whiskers show active-state 10th and 90th percentiles.}
+\end{figure}
+
+The unconditional median is zero because many generated states have no relevant deadline inside the window. The effect is episodic and maturity localized, not universally large. The dominant sign is negative because aged records typically surrender fearful models sooner than a fresh-record reset.
+
+\section{Menu richness}
+
+The menu family is predeclared and preserves the physical law, testing criterion, tolerance distribution, preference parameters, history seeds, and horizon grid. The prior for every menu is generated from the same Gamma benchmark and mean-preserving discretization rule.
+
+\begin{table}[h]
+\centering
+\caption{Twelve-year menu comparison}
+\begin{tabular}{lrrr}
+\toprule
+Menu & Active share & Mean absolute effect & Active median\\
+\midrule
+Legacy two-model stress & 30.8\% & 11.512\% & $-37.013\%$\\
+Narrow five-model & 67.2\% & 4.701\% & $-6.777\%$\\
+Literature-anchored baseline & 47.7\% & 3.499\% & $-8.065\%$\\
+Near-truth misspecified & 33.3\% & 3.098\% & $-10.459\%$\\
+Wide five-model & 30.3\% & 3.783\% & $-12.742\%$\\
+Nested nine-model & 72.9\% & 3.054\% & $-3.780\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.72\textwidth]{../paper/figures/menu_maturity_heatmap.pdf}
+\caption{Mean absolute record effect by menu and horizon.}
+\end{figure}
+
+Menu enrichment has two opposing effects. Nearby alternatives make each revision smaller, while additional alternatives create more active revision margins. The dense menu thus has the highest active-state share but a substantially smaller active-state median than the coarse binary stress menu. The large legacy effects are upper-envelope theorem/stress magnitudes, not the baseline quantitative estimate.
+
+\section{Allocation robustness}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.80\textwidth]{../paper/figures/allocation_robustness.pdf}
+\caption{Mean absolute record effect under three initial allocation normalizations.}
+\end{figure}
+
+At twelve years the mean absolute effect is 3.499\% under equal initial tree wealth, 3.504\% under equal Pareto weights, and 4.222\% under a deliberately stronger tolerance-correlated initial-wealth tilt. The two natural symmetric normalizations are nearly identical; stronger wealth--tolerance correlation can matter.
+
+\section{Risk-neutral validation}
+
+For eight selected baseline states, the package simulates under the equilibrium risk-neutral intensity
+\[
+U(X)=\lambda^\star\E[Z^\alpha]
+\left[
+\sum_iw_i\left(\frac{\lambda_i}{\lambda^\star}\right)^{1/\alpha}
+\right]^\alpha.
+\]
+A global bound $\E[Z^\alpha]\max\Lambda$ supports thinning. Actual and reset states use common candidate times, uniforms, and disaster marks.
+
+The selected-state results show that calm-conditional effects are not mechanically equal to risk-neutral forward effects. States with twelve-year calm effects between roughly $-2\%$ and $-16\%$ have risk-neutral effects between about $-1.8\%$ and $-6.7\%$. Two states with zero calm effect have nonzero risk-neutral effects of opposite sign because disaster-trigger channels remain active. This is a selected-state validation rather than a population distribution.
+
+\section{Model-internal conditional importance}
+
+Group cross-fitting is performed at the complete physical-history level. Linear ridge specifications compare the complete current held-belief state with the current state plus deadline and trigger features.
+
+\begin{table}[h]
+\centering
+\caption{Out-of-sample conditional predictive content}
+\begin{tabular}{lrrr}
+\toprule
+Target & Current-state $R^2$ & State plus records $R^2$ & Increment\\
+\midrule
+12-year level & 0.960 & 0.961 & 0.001\\
+1-to-3 slope & 0.092 & 0.252 & 0.160\\
+3-to-5 slope & 0.152 & 0.301 & 0.149\\
+3-to-12 slope & 0.385 & 0.454 & 0.069\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The current state nearly saturates the long-horizon level, whereas record features add substantially more predictive content to maturity slopes. This is a model-internal decomposition; it does not claim that a finite block of observed option controls spans the latent current state.
+
+\section{Reachable traded-option witness}
+
+The traded benchmark uses log utility and the unlevered consumption tree. The price-dividend ratio is constant, so disaster returns do not require a nested general-CRRA valuation approximation. Two positive-probability two-disaster histories in one common binary economy generate the same current held model and posterior but next surrender dates four and nine years ahead.
+
+Under a common driving path, held-model paths and price dynamics coincide through year three. Hence every fixed-strike European option with maturity at most three years has exactly the same price path by path. Claims spanning the earlier surrender date differ.
+
+\begin{table}[h]
+\centering
+\caption{Reachable log-utility traded witness}
+\begin{tabular}{lrrrr}
+\toprule
+Claim & State A (bp) & State B (bp) & Difference (bp) & Relative difference\\
+\midrule
+1y put, $k=.90$ & 82.76 & 82.76 & 0.00 & 0.00\%\\
+1y put, $k=.80$ & 37.34 & 37.34 & 0.00 & 0.00\%\\
+3y put, $k=.90$ & 188.87 & 188.87 & 0.00 & 0.00\%\\
+3y put, $k=.80$ & 91.95 & 91.95 & 0.00 & 0.00\%\\
+5y put, $k=.90$ & 221.07 & 243.39 & 22.32 & 10.10\%\\
+5y put, $k=.80$ & 115.57 & 125.87 & 10.30 & 8.91\%\\
+3-to-5 forward, $k=.90$ & 87.37 & 123.67 & 36.30 & 41.55\%\\
+3-to-12 forward, $k=.90$ & 130.20 & 244.00 & 113.80 & 87.40\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.82\textwidth]{../paper/figures/traded_reachable_witness.pdf}
+\caption{Short European option prices coincide until maturity reaches the early surrender date.}
+\end{figure}
+
+The 95\% confidence intervals for all nonzero differences exclude zero. These are theorem/stress magnitudes, not the calibrated magnitude in the five-point CRRA baseline.
+
+\section{Reproducibility architecture}
+
+The package is organized around versioned YAML configurations and deterministic seed maps. Exact-test tables and budget panels are cached with keys containing economic parameters, numerical settings, and the test-algorithm version. Removing the cache forces reconstruction.
+
+The primary commands are:
+\begin{verbatim}
+python3 -m pip install -r requirements.txt
+python3 run_all.py verify
+python3 run_all.py clean-smoke
+python3 run_all.py full
+\end{verbatim}
+
+The verification command checks formulas, packaged outputs, structural inequalities, pathwise option equality, confidence-interval signs, and SHA-256 hashes in the result registry. The clean-smoke command copies only source and configuration files into a temporary empty directory and reconstructs reduced-size outputs without packaged caches. The full command rebuilds all active production results.
+
+Every paper output is generated from CSV or JSON files. No active code imports the withdrawn split-branch criterion or the invalid general-CRRA European count-layer implementation.
+
+\section{Scope and limitations}
+
+\begin{enumerate}
+\item The menu is literature anchored, not estimated.
+\item The main distribution exercise is calm conditional and concerns the primitive disaster-arrival component, not raw index-option prices.
+\item The record reset is an off-support intervention.
+\item The selected-state risk-neutral exercise is not a population estimate.
+\item Equal-wealth budgets are solved by Monte Carlo on a finite horizon; training, validation, and tail diagnostics are reported.
+\item No stationary distribution is claimed.
+\item The traded benchmark is log utility and binary.
+\item No full-CRRA European-option fiber is claimed.
+\item The empirical current-state spanning problem remains distinct from the model-internal regressions.
+\end{enumerate}
+
+\section{Economic interpretation}
+
+The new quantitative evidence changes the headline from ``records generate a universally large wedge'' to a more disciplined statement. Belief records are a duration friction. They matter when currently held models are fragile and when a claim spans the relevant surrender schedule. A coarse misspecified menu can generate very large long-horizon effects. In a richer truth-containing menu, typical effects at standard horizons are smaller and episodic, but records still add substantial conditional content to maturity slopes. The traded benchmark shows that the same hidden duration coordinate can be completely invisible in every short option and nevertheless enter later fixed-strike claims once maturity reaches the surrender date.
+
+\end{document}
